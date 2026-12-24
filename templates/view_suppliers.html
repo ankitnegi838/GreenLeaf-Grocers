@@ -1,0 +1,41 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>View Suppliers - GreenLeaf Grocers</title>
+</head>
+
+<body>
+
+    <h1>GreenLeaf Grocers</h1>
+
+    <h2>All Suppliers</h2>
+
+    <table border="1" cellpadding="10">
+
+        <tr>
+            <th>Supplier ID</th>
+            <th>Supplier Name</th>
+            <th>Phone</th>
+            <th>Email</th>
+        </tr>
+
+        {% for supplier in suppliers %}
+
+        <tr>
+            <td>{{ supplier.supplier_id }}</td>
+            <td>{{ supplier.name }}</td>
+            <td>{{ supplier.phone }}</td>
+            <td>{{ supplier.email }}</td>
+        </tr>
+
+        {% endfor %}
+
+    </table>
+
+    <br>
+
+    <a href="/dashboard">Back to Dashboard</a>
+
+</body>
+</html>

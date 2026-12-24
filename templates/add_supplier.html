@@ -1,0 +1,45 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Add Supplier - GreenLeaf Grocers</title>
+</head>
+
+<body>
+
+    <h1>GreenLeaf Grocers</h1>
+
+    <h2>Add New Supplier</h2>
+    {% with messages = get_flashed_messages() %}
+    {% for message in messages %}
+        <p style="color: green;">{{ message }}</p>
+    {% endfor %}
+{% endwith %}
+
+    <form method="POST" action="/add-supplier">
+
+        <label>Supplier Name:</label>
+        <input type="text" name="name" required>
+
+        <br><br>
+
+        <label>Phone Number:</label>
+        <input type="text" name="phone">
+
+        <br><br>
+
+        <label>Email Address:</label>
+        <input type="email" name="email">
+
+        <br><br>
+
+        <button type="submit">Add Supplier</button>
+
+    </form>
+
+    <br>
+
+    <a href="/dashboard">Back to Dashboard</a>
+
+</body>
+</html>

@@ -1,0 +1,54 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Sales History - GreenLeaf Grocers</title>
+</head>
+<body>
+
+    <h2>Sales History</h2>
+
+    <a href="/dashboard">Back to Dashboard</a>
+
+    <hr>
+
+    {% if sales %}
+
+    <table border="1" cellpadding="10">
+
+        <tr>
+            <th>Sale ID</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Cashier</th>
+            <th>Discount (%)</th>
+            <th>Final Amount (Rs.)</th>
+            <th>Action</th>
+        </tr>
+
+        {% for sale in sales %}
+
+        <tr>
+            <td>{{ sale.sale_id }}</td>
+            <td>{{ sale.sale_date }}</td>
+            <td>{{ sale.sale_time }}</td>
+            <td>{{ sale.username }}</td>
+            <td>{{ sale.discount }}%</td>
+            <td>{{ "%.2f"|format(sale.total_amount) }}</td>
+            <td>
+    <a href="/sale-details/{{ sale.sale_id }}">View Details</a>
+</td>
+        </tr>
+
+        {% endfor %}
+
+    </table>
+
+    {% else %}
+
+    <p>No sales records found.</p>
+
+    {% endif %}
+
+</body>
+</html>

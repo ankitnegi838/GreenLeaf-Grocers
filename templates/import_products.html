@@ -1,0 +1,37 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Import Products - GreenLeaf Grocers</title>
+</head>
+<body>
+
+    <h2>GreenLeaf Grocers - Import Products</h2>
+
+    <a href="/dashboard">Back to Dashboard</a>
+
+    <hr>
+
+    <h3>Upload Products CSV File</h3>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form method="POST" enctype="multipart/form-data">
+
+        <label>Select CSV File:</label>
+        <input type="file" name="file" accept=".csv" required>
+
+        <br><br>
+
+        <button type="submit">Import Products</button>
+
+    </form>
+
+</body>
+</html>

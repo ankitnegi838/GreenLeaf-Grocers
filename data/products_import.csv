@@ -1,0 +1,6 @@
+name,category,unit_price,stock_qty,reorder_level,expiry_date
+Fresh Milk,Dairy,60,50,10,2027-01-15
+Brown Bread,Bakery,40,30,5,2027-01-10
+Apple,Fruits,120,40,8,2027-01-20
+Rice,Grains,80,100,20,2027-12-31
+Orange,Fruits,90,35,7,2027-01-25

@@ -1,0 +1,123 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Billing - GreenLeaf Grocers</title>
+</head>
+
+<body>
+
+    <h1>GreenLeaf Grocers</h1>
+    <!-- Flash Messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+
+        {% if category == "warning" %}
+            <p style="color: orange; font-weight: bold;">
+                ⚠️ {{ message }}
+            </p>
+
+        {% elif category == "success" %}
+            <p style="color: green; font-weight: bold;">
+                ✅ {{ message }}
+            </p>
+
+        {% elif category == "error" %}
+            <p style="color: red; font-weight: bold;">
+                ❌ {{ message }}
+            </p>
+
+        {% endif %}
+
+    {% endfor %}
+{% endwith %}
+
+    <h2>Create New Bill</h2>
+
+    <form method="POST" action="/billing">
+
+        <label>Select Product:</label>
+
+        <select name="product_id" required>
+
+            {% for product in products %}
+
+            <option value="{{ product.product_id }}">
+                {{ product.name }} - Rs. {{ product.unit_price }}
+                (Stock: {{ product.stock_qty }})
+            </option>
+
+            {% endfor %}
+
+        </select>
+
+        <br><br>
+
+        <label>Quantity:</label>
+
+        <input type="number" name="quantity" min="1" step="1" required>
+        <br><br>
+
+        <button type="submit">Add to Bill</button>
+
+    </form>
+
+<h2>Current Bill</h2>
+
+<table border="1" cellpadding="10">
+
+    <tr>
+        <th>Product</th>
+        <th>Price</th>
+        <th>Quantity</th>
+        <th>Total</th>
+    </tr>
+
+    {% for item in cart_items %}
+
+    <tr>
+        <td>{{ item.name }}</td>
+        <td>Rs. {{ item.price }}</td>
+        <td>{{ item.quantity }}</td>
+        <td>Rs. {{ item.total }}</td>
+    </tr>
+
+    {% endfor %}
+
+</table>
+
+<h3>Grand Total: Rs. {{ "%.2f"|format(total_amount) }}</h3>
+
+<form method="POST" action="/apply-discount">
+
+    <label>Discount (%):</label>
+
+    <input type="number" name="discount"
+           min="0" max="100" value="0" required>
+
+    <button type="submit">Apply Discount</button>
+
+</form>
+
+<!-- <h3>Grand Total: Rs. {{ "%.2f"|format(total_amount) }}</h3> -->
+
+<p>Discount: {{ discount }}%</p>
+
+<p>Discount Amount: Rs. {{ "%.2f"|format(discount_amount) }}</p>
+
+<h3>Final Amount: Rs. {{ "%.2f"|format(final_amount) }}</h3>
+
+<form action="/complete-sale" method="POST">
+
+    <button type="submit">
+        Complete Sale
+    </button>
+
+</form>
+
+    <br>
+
+    <a href="/dashboard">Back to Dashboard</a>
+
+</body>
+</html>

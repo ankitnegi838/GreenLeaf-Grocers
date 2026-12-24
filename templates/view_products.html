@@ -1,0 +1,94 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>View Products - GreenLeaf Grocers</title>
+</head>
+
+<body>
+
+    <h1>GreenLeaf Grocers</h1>
+
+    <h2>All Products</h2>
+
+<!-- Flash Messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+
+        {% if category == "warning" %}
+            <p style="color: orange; font-weight: bold;">
+                ⚠️ {{ message }}
+            </p>
+
+        {% elif category == "success" %}
+            <p style="color: green; font-weight: bold;">
+                ✅ {{ message }}
+            </p>
+
+        {% elif category == "error" %}
+            <p style="color: red; font-weight: bold;">
+                ❌ {{ message }}
+            </p>
+        {% endif %}
+
+    {% endfor %}
+{% endwith %}
+
+<form method="GET" action="/view-products">
+
+    <input type="text" name="search"
+           placeholder="Search product by name">
+
+    <button type="submit">Search</button>
+
+    <a href="/view-products">Show All</a>
+
+</form>
+
+<br>
+    <table border="1" cellpadding="10">
+
+        <tr>
+            <th>ID</th>
+            <th>Product Name</th>
+            <th>Category</th>
+            <th>Price</th>
+            <th>Stock</th>
+            <th>Reorder Level</th>
+            <th>Expiry Date</th>
+            <th>Action</th>
+        </tr>
+
+        {% for product in products %}
+
+        <tr>
+            <td>{{ product.product_id }}</td>
+            <td>{{ product.name }}</td>
+            <td>{{ product.category }}</td>
+            <td>{{ product.unit_price }}</td>
+            <td>{{ product.stock_qty }}</td>
+            <td>{{ product.reorder_level }}</td>
+            <td>{{ product.expiry_date }}</td>
+            <td>
+    <a href="/edit-product/{{ product.product_id }}">Edit</a>
+
+
+
+    <a href="/delete-product/{{ product.product_id }}"
+   onclick="return confirm('Are you sure you want to delete this product?')">
+    Delete
+</a>
+</td>
+
+        </tr>
+
+        {% endfor %}
+
+    </table>
+
+    <br>
+
+    <a href="/dashboard">Back to Dashboard</a>
+
+</body>
+</html>

@@ -1,0 +1,78 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Add Product - GreenLeaf Grocers</title>
+</head>
+
+<body>
+
+    <h1>GreenLeaf Grocers</h1>
+
+    <h2>Add New Product</h2>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+
+            {% if category == "warning" %}
+                <p style="color: orange; font-weight: bold;">
+                    ⚠️ {{ message }}
+                </p>
+
+            {% elif category == "success" %}
+                <p style="color: green; font-weight: bold;">
+                    ✅ {{ message }}
+                </p>
+
+            {% elif category == "error" %}
+                <p style="color: red; font-weight: bold;">
+                    ❌ {{ message }}
+                </p>
+
+            {% endif %}
+
+        {% endfor %}
+    {% endwith %}
+
+    <form method="POST" action="/add-product">
+
+        <label>Product Name:</label>
+        <input type="text" name="name" required>
+
+        <br><br>
+
+        <label>Category:</label>
+        <input type="text" name="category" required>
+
+        <br><br>
+
+        <label>Unit Price:</label>
+        <input type="number" name="unit_price" step="1" min="1" required>
+        <br><br>
+
+        <label>Stock Quantity:</label>
+        <input type="number" name="stock_qty" min="0" required>
+
+        <br><br>
+
+        <label>Reorder Level:</label>
+        <input type="number" name="reorder_level" min="0" required>
+
+        <br><br>
+
+        <label>Expiry Date:</label>
+        <input type="date" name="expiry_date">
+
+        <br><br>
+
+        <button type="submit">Add Product</button>
+
+    </form>
+
+    <br>
+
+    <a href="/dashboard">Back to Dashboard</a>
+
+</body>
+</html>

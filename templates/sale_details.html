@@ -1,0 +1,54 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Sale Details - GreenLeaf Grocers</title>
+</head>
+<body>
+
+    <h2>Sale Details</h2>
+
+    <a href="/view-sales">Back to Sales History</a>
+
+    <hr>
+
+    <h3>Bill Information</h3>
+
+    <p><b>Sale ID:</b> {{ sale.sale_id }}</p>
+    <p><b>Date:</b> {{ sale.sale_date }}</p>
+    <p><b>Time:</b> {{ sale.sale_time }}</p>
+
+    <h3>Products</h3>
+
+    <table border="1" cellpadding="10">
+
+        <tr>
+            <th>Product Name</th>
+            <th>Quantity</th>
+            <th>Price</th>
+            <th>Item Total</th>
+        </tr>
+
+        {% for item in items %}
+
+        <tr>
+            <td>{{ item.name }}</td>
+            <td>{{ item.quantity }}</td>
+            <td>Rs. {{ "%.2f"|format(item.price) }}</td>
+            <td>Rs. {{ "%.2f"|format(item.item_total) }}</td>
+        </tr>
+
+        {% endfor %}
+
+    </table>
+
+    <hr>
+
+    <h3>Discount: {{ sale.discount }}%</h3>
+
+    <h2>Final Amount: Rs. {{ "%.2f"|format(sale.total_amount) }}</h2>
+
+    <button onclick="window.print()">Print Bill</button>
+
+</body>
+</html>

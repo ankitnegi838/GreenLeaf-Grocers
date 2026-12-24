@@ -1,0 +1,264 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Analytics Dashboard - GreenLeaf Grocers</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f1f8f1;
+            margin: 20px;
+            color: #333;
+        }
+
+        h2, h3 {
+            color: #26734d;
+        }
+
+        a {
+            color: #26734d;
+            text-decoration: none;
+            margin-right: 12px;
+        }
+
+        a:hover {
+            color: #14532d;
+            text-decoration: underline;
+        }
+
+        button {
+            background-color: #26734d;
+            color: white;
+            padding: 9px 18px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #14532d;
+        }
+
+        input {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            margin: 5px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: white;
+            margin-top: 12px;
+            margin-bottom: 20px;
+        }
+
+        th {
+            background-color: #26734d;
+            color: white;
+            padding: 12px;
+        }
+
+        td {
+            padding: 11px;
+            text-align: center;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f4faf4;
+        }
+
+        hr {
+            border: 0;
+            border-top: 1px solid #cbdccb;
+            margin: 25px 0;
+        }
+
+        .chart-container {
+            background-color: white;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 12px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>GreenLeaf Grocers - Analytics Dashboard</h2>
+
+    <h3>Filter Sales by Date</h3>
+
+    <form method="GET" action="/analytics">
+
+        <label>From Date:</label>
+        <input type="date" name="from_date"
+               value="{{ from_date or '' }}">
+
+        <label>To Date:</label>
+        <input type="date" name="to_date"
+               value="{{ to_date or '' }}">
+
+        <button type="submit">Apply Filter</button>
+
+        <a href="/analytics">Clear Filter</a>
+
+    </form>
+
+    <hr>
+
+    <a href="/dashboard">Back to Dashboard</a>
+
+    <hr>
+
+    <h3>Business Performance</h3>
+
+    <table>
+        <tr>
+            <th>Total Revenue</th>
+            <th>Total Sales</th>
+            <th>Average Bill</th>
+            <th>Low Stock Products</th>
+            <th>Stock Turnover</th>
+            <th>Top Category Share</th>
+        </tr>
+
+        <tr>
+            <td>Rs. {{ "%.2f"|format(total_revenue) }}</td>
+            <td>{{ total_sales }}</td>
+            <td>Rs. {{ "%.2f"|format(average_bill) }}</td>
+            <td>{{ low_stock_count }}</td>
+            <td>{{ "%.2f"|format(stock_turnover) }} times</td>
+            <td>{{ "%.2f"|format(top_category_share) }}%</td>
+        </tr>
+    </table>
+
+    <hr>
+
+    <h3>Monthly Sales Analysis</h3>
+
+    <table>
+        <tr>
+            <th>Month</th>
+            <th>Total Revenue (Rs.)</th>
+            <th>Total Bills</th>
+        </tr>
+
+        {% for month in monthly_sales %}
+        <tr>
+            <td>{{ month.month }}</td>
+            <td>{{ "%.2f"|format(month.revenue) }}</td>
+            <td>{{ month.total_bills }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <hr>
+
+    <h2>Daily Sales Analysis</h2>
+
+    <table>
+        <tr>
+            <th>Date</th>
+            <th>Total Revenue</th>
+            <th>Total Bills</th>
+        </tr>
+
+        {% for sale in daily_sales %}
+        <tr>
+            <td>{{ sale.sale_date }}</td>
+            <td>Rs. {{ "%.2f"|format(sale.revenue) }}</td>
+            <td>{{ sale.total_bills }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <hr>
+
+    <h2>Monthly Revenue Chart</h2>
+
+    <div class="chart-container">
+        {{ monthly_chart_html | safe }}
+    </div>
+
+    <hr>
+
+    <h3>Top 10 Best-Selling Products</h3>
+
+    <table>
+        <tr>
+            <th>Product Name</th>
+            <th>Total Quantity Sold</th>
+            <th>Total Revenue (Rs.)</th>
+        </tr>
+
+        {% for product in top_products %}
+        <tr>
+            <td>{{ product.name }}</td>
+            <td>{{ product.total_quantity }}</td>
+            <td>{{ "%.2f"|format(product.total_revenue) }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <hr>
+
+    <h3>Category-wise Sales Analysis</h3>
+
+    <table>
+        <tr>
+            <th>Product Category</th>
+            <th>Total Revenue (Rs.)</th>
+        </tr>
+
+        {% for category in category_sales %}
+        <tr>
+            <td>{{ category.category }}</td>
+            <td>{{ "%.2f"|format(category.revenue) }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <hr>
+
+    <h2>Category-wise Revenue Chart</h2>
+
+    <div class="chart-container">
+        {{ category_chart_html | safe }}
+    </div>
+
+    <hr>
+
+    <h3>Slow-Moving Products (Last 30 Days)</h3>
+
+    <table>
+        <tr>
+            <th>Product ID</th>
+            <th>Product Name</th>
+            <th>Available Stock</th>
+            <th>Quantity Sold</th>
+        </tr>
+
+        {% for product in slow_products %}
+        <tr>
+            <td>{{ product.product_id }}</td>
+            <td>{{ product.name }}</td>
+            <td>{{ product.stock_qty }}</td>
+            <td>{{ product.total_sold }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    {% if not slow_products %}
+        <p>No slow-moving products found.</p>
+    {% endif %}
+
+</body>
+</html>
