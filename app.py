@@ -1034,18 +1034,13 @@ def analytics():
 
     category_sales = category_sales.to_dict("records")
 
-    # Slow Moving Products (Last 30 Days)
+        # Slow Moving Products (Last 30 Days)
     slow_products = pd.read_sql_query("""
         SELECT
             p.product_id,
             p.name,
             p.stock_qty,
-            COALESCE(SUM(
-                CASE
-                    WHEN s.sale_id IS NOT NULL THEN si.quantity
-                    ELSE 0
-                END
-            ), 0) AS total_sold
+            COALESCE(SUM(si.quantity), 0) AS total_sold
         FROM products p
         LEFT JOIN sale_items si
             ON p.product_id = si.product_id
@@ -1053,14 +1048,12 @@ def analytics():
             ON si.sale_id = s.sale_id
             AND s.sale_date >= date('now', '-30 days')
         GROUP BY p.product_id
-        HAVING total_sold = 0
-        ORDER BY p.stock_qty DESC
+        HAVING total_sold <= 2
+        ORDER BY total_sold ASC, p.stock_qty DESC
     """, connection)
 
     slow_products = slow_products.to_dict("records")
-
-    connection.close()
-
+    
     # Display Analytics Dashboard
     return render_template(
         "analytics.html",
