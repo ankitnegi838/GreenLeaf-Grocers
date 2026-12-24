@@ -1,5 +1,4 @@
 import plotly.express as px
-import sqlite3
 from flask import Flask, render_template, request, redirect, session, flash
 from werkzeug.security import check_password_hash
 import pandas as pd
@@ -7,6 +6,7 @@ import csv
 from io import StringIO
 from flask import make_response
 from datetime import datetime
+from database.postgres_db import get_db_connection
 
 # Create Flask application
 app = Flask(__name__)
@@ -20,6 +20,7 @@ def home():
     return render_template("home.html")
 
 
+
 # Login page
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -29,14 +30,17 @@ def login():
         username = request.form["username"]
         password = request.form["password"]
 
-        connection = sqlite3.connect("database/greenleaf.db")
-        connection.row_factory = sqlite3.Row
+        connection = get_db_connection()
+        cursor = connection.cursor()
 
-        user = connection.execute(
-            "SELECT * FROM users WHERE username = ?",
+        cursor.execute(
+            "SELECT * FROM users WHERE username = %s",
             (username,)
-        ).fetchone()
+        )
 
+        user = cursor.fetchone()
+
+        cursor.close()
         connection.close()
 
         if user and check_password_hash(user["password_hash"], password):
@@ -51,8 +55,6 @@ def login():
             flash("Invalid username or password!")
 
     return render_template("login.html")
-
-
 
 
 # Dashboard 
@@ -70,6 +72,7 @@ def dashboard():
 
     else:
         return redirect("/logout")
+
 
 
 
@@ -119,16 +122,18 @@ def add_product():
             flash("Stock and reorder level cannot be negative!", "warning")
             return redirect("/add-product")
 
-        # Add Product to Database
-        connection = sqlite3.connect("database/greenleaf.db")
+        # Add Product to PostgreSQL
+        connection = get_db_connection()
+        cursor = connection.cursor()
 
-        connection.execute("""
+        cursor.execute("""
             INSERT INTO products
             (name, category, unit_price, stock_qty, reorder_level, expiry_date)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (name, category, unit_price, stock_qty, reorder_level, expiry_date))
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (name, category, unit_price, stock_qty, reorder_level, expiry_date or None))
 
         connection.commit()
+        cursor.close()
         connection.close()
 
         flash("Product added successfully!", "success")
@@ -151,22 +156,25 @@ def view_products():
 
     search = request.args.get("search", "")
 
-    connection = sqlite3.connect("database/greenleaf.db")
-    connection.row_factory = sqlite3.Row
+    connection = get_db_connection()
+    cursor = connection.cursor()
 
     if search:
 
-        products = connection.execute(
-            "SELECT * FROM products WHERE name LIKE ?",
+        cursor.execute(
+            "SELECT * FROM products WHERE name ILIKE %s",
             ("%" + search + "%",)
-        ).fetchall()
+        )
 
     else:
 
-        products = connection.execute(
+        cursor.execute(
             "SELECT * FROM products"
-        ).fetchall()
+        )
 
+    products = cursor.fetchall()
+
+    cursor.close()
     connection.close()
 
     return render_template("view_products.html", products=products)
@@ -183,17 +191,21 @@ def low_stock():
     if session["role"] != "admin":
         return redirect("/dashboard")
 
-    connection = sqlite3.connect("database/greenleaf.db")
-    connection.row_factory = sqlite3.Row
+    connection = get_db_connection()
+    cursor = connection.cursor()
 
-    products = connection.execute("""
+    cursor.execute("""
         SELECT * FROM products
         WHERE stock_qty <= reorder_level
-    """).fetchall()
+    """)
 
+    products = cursor.fetchall()
+
+    cursor.close()
     connection.close()
 
     return render_template("low_stock.html", products=products)
+
 
 
 
@@ -207,20 +219,23 @@ def expiry_alert():
     if session["role"] != "admin":
         return redirect("/dashboard")
 
-    connection = sqlite3.connect("database/greenleaf.db")
-    connection.row_factory = sqlite3.Row
+    connection = get_db_connection()
+    cursor = connection.cursor()
 
-    products = connection.execute("""
+    cursor.execute("""
         SELECT * FROM products
         WHERE expiry_date IS NOT NULL
-        AND expiry_date != ''
-        AND expiry_date <= date('now', '+30 days')
+        AND expiry_date <= CURRENT_DATE + INTERVAL '30 days'
         ORDER BY expiry_date
-    """).fetchall()
+    """)
 
+    products = cursor.fetchall()
+
+    cursor.close()
     connection.close()
 
     return render_template("expiry_alert.html", products=products)
+
 
 
 
@@ -241,14 +256,16 @@ def add_supplier():
         phone = request.form["phone"]
         email = request.form["email"]
 
-        connection = sqlite3.connect("database/greenleaf.db")
+        connection = get_db_connection()
+        cursor = connection.cursor()
 
-        connection.execute("""
+        cursor.execute("""
             INSERT INTO suppliers (name, phone, email)
-            VALUES (?, ?, ?)
+            VALUES (%s, %s, %s)
         """, (name, phone, email))
 
         connection.commit()
+        cursor.close()
         connection.close()
 
         flash("Supplier added successfully!")
@@ -269,13 +286,16 @@ def view_suppliers():
     if session["role"] != "admin":
         return redirect("/dashboard")
 
-    connection = sqlite3.connect("database/greenleaf.db")
-    connection.row_factory = sqlite3.Row
+    connection = get_db_connection()
+    cursor = connection.cursor()
 
-    suppliers = connection.execute(
+    cursor.execute(
         "SELECT * FROM suppliers"
-    ).fetchall()
+    )
 
+    suppliers = cursor.fetchall()
+
+    cursor.close()
     connection.close()
 
     return render_template("view_suppliers.html", suppliers=suppliers)
@@ -323,14 +343,17 @@ def billing():
             flash("Please enter a valid product and quantity!", "warning")
             return redirect("/billing")
 
-        connection = sqlite3.connect("database/greenleaf.db")
-        connection.row_factory = sqlite3.Row
+        connection = get_db_connection()
+        cursor = connection.cursor()
 
-        product = connection.execute(
-            "SELECT * FROM products WHERE product_id = ?",
+        cursor.execute(
+            "SELECT * FROM products WHERE product_id = %s",
             (product_id,)
-        ).fetchone()
+        )
 
+        product = cursor.fetchone()
+
+        cursor.close()
         connection.close()
 
         if product is None:
@@ -368,22 +391,26 @@ def billing():
 
         return redirect("/billing")
 
-    connection = sqlite3.connect("database/greenleaf.db")
-    connection.row_factory = sqlite3.Row
+    connection = get_db_connection()
+    cursor = connection.cursor()
 
-    products = connection.execute(
+    cursor.execute(
         "SELECT * FROM products WHERE stock_qty > 0"
-    ).fetchall()
+    )
+
+    products = cursor.fetchall()
 
     cart_items = []
     total_amount = 0
 
     for item in session["cart"]:
 
-        product = connection.execute(
-            "SELECT * FROM products WHERE product_id = ?",
+        cursor.execute(
+            "SELECT * FROM products WHERE product_id = %s",
             (item["product_id"],)
-        ).fetchone()
+        )
+
+        product = cursor.fetchone()
 
         if product:
             item_total = product["unit_price"] * item["quantity"]
@@ -397,6 +424,7 @@ def billing():
 
             total_amount += item_total
 
+    cursor.close()
     connection.close()
 
     discount = session.get("discount", 0)
@@ -452,6 +480,7 @@ def apply_discount():
     return redirect("/billing")
 
 
+
 # Complete Sale
 @app.route("/complete-sale", methods=["POST"])
 def complete_sale():
@@ -468,21 +497,21 @@ def complete_sale():
         flash("Cart is empty!")
         return redirect("/billing")
 
-    connection = sqlite3.connect("database/greenleaf.db")
-    connection.row_factory = sqlite3.Row
+    connection = get_db_connection()
+    cursor = connection.cursor()
 
     try:
-        connection.execute("BEGIN")
-
         total_amount = 0
         sale_products = []
 
         for item in cart:
 
-            product = connection.execute(
-                "SELECT * FROM products WHERE product_id = ?",
+            cursor.execute(
+                "SELECT * FROM products WHERE product_id = %s FOR UPDATE",
                 (item["product_id"],)
-            ).fetchone()
+            )
+
+            product = cursor.fetchone()
 
             if product is None:
                 raise ValueError("Product not found!")
@@ -509,30 +538,31 @@ def complete_sale():
 
         current_time = datetime.now()
 
-        cursor = connection.execute(
+        cursor.execute(
             """
             INSERT INTO sales
             (sale_date, sale_time, user_id, total_amount, discount)
-            VALUES (?, ?, ?, ?, ?)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING sale_id
             """,
             (
-                current_time.strftime("%Y-%m-%d"),
-                current_time.strftime("%H:%M:%S"),
+                current_time.date(),
+                current_time.time(),
                 session["user_id"],
                 final_amount,
                 discount
             )
         )
 
-        sale_id = cursor.lastrowid
+        sale_id = cursor.fetchone()["sale_id"]
 
         for item in sale_products:
 
-            connection.execute(
+            cursor.execute(
                 """
                 INSERT INTO sale_items
                 (sale_id, product_id, quantity, price)
-                VALUES (?, ?, ?, ?)
+                VALUES (%s, %s, %s, %s)
                 """,
                 (
                     sale_id,
@@ -542,11 +572,11 @@ def complete_sale():
                 )
             )
 
-            connection.execute(
+            cursor.execute(
                 """
                 UPDATE products
-                SET stock_qty = stock_qty - ?
-                WHERE product_id = ?
+                SET stock_qty = stock_qty - %s
+                WHERE product_id = %s
                 """,
                 (item["quantity"], item["product_id"])
             )
@@ -558,14 +588,16 @@ def complete_sale():
 
         flash("Sale completed successfully!")
 
-    except (ValueError, sqlite3.Error) as error:
+    except Exception as error:
         connection.rollback()
         flash(str(error))
 
     finally:
+        cursor.close()
         connection.close()
 
     return redirect("/billing")
+
 
 
 
@@ -576,10 +608,10 @@ def view_sales():
     if "user_id" not in session:
         return redirect("/login")
 
-    connection = sqlite3.connect("database/greenleaf.db")
-    connection.row_factory = sqlite3.Row
+    connection = get_db_connection()
+    cursor = connection.cursor()
 
-    sales = connection.execute("""
+    cursor.execute("""
         SELECT
             sales.sale_id,
             sales.sale_date,
@@ -590,8 +622,11 @@ def view_sales():
         FROM sales
         JOIN users ON sales.user_id = users.user_id
         ORDER BY sales.sale_id DESC
-    """).fetchall()
+    """)
 
+    sales = cursor.fetchall()
+
+    cursor.close()
     connection.close()
 
     return render_template("view_sales.html", sales=sales)
@@ -605,15 +640,17 @@ def sale_details(sale_id):
     if "user_id" not in session:
         return redirect("/login")
 
-    connection = sqlite3.connect("database/greenleaf.db")
-    connection.row_factory = sqlite3.Row
+    connection = get_db_connection()
+    cursor = connection.cursor()
 
-    sale = connection.execute("""
+    cursor.execute("""
         SELECT * FROM sales
-        WHERE sale_id = ?
-    """, (sale_id,)).fetchone()
+        WHERE sale_id = %s
+    """, (sale_id,))
 
-    items = connection.execute("""
+    sale = cursor.fetchone()
+
+    cursor.execute("""
         SELECT
             products.name,
             sale_items.quantity,
@@ -622,9 +659,12 @@ def sale_details(sale_id):
         FROM sale_items
         JOIN products
         ON sale_items.product_id = products.product_id
-        WHERE sale_items.sale_id = ?
-    """, (sale_id,)).fetchall()
+        WHERE sale_items.sale_id = %s
+    """, (sale_id,))
 
+    items = cursor.fetchall()
+
+    cursor.close()
     connection.close()
 
     if sale is None:
@@ -639,6 +679,7 @@ def sale_details(sale_id):
 
 
 
+
 # Export Sales Report
 @app.route("/export-sales")
 def export_sales():
@@ -646,10 +687,10 @@ def export_sales():
     if "user_id" not in session:
         return redirect("/login")
 
-    connection = sqlite3.connect("database/greenleaf.db")
-    connection.row_factory = sqlite3.Row
+    connection = get_db_connection()
+    cursor = connection.cursor()
 
-    sales = connection.execute("""
+    cursor.execute("""
         SELECT
             sales.sale_id,
             sales.sale_date,
@@ -660,8 +701,11 @@ def export_sales():
         FROM sales
         JOIN users ON sales.user_id = users.user_id
         ORDER BY sales.sale_id DESC
-    """).fetchall()
+    """)
 
+    sales = cursor.fetchall()
+
+    cursor.close()
     connection.close()
 
     output = StringIO()
@@ -695,6 +739,7 @@ def export_sales():
 
 
 
+
 # Import Products from CSV
 @app.route("/import-products", methods=["GET", "POST"])
 def import_products():
@@ -718,6 +763,7 @@ def import_products():
             return redirect("/import-products")
 
         connection = None
+        cursor = None
 
         try:
             csv_data = csv.DictReader(
@@ -740,7 +786,8 @@ def import_products():
             if not all(column in csv_data.fieldnames for column in required_columns):
                 raise ValueError("CSV file has incorrect columns!")
 
-            connection = sqlite3.connect("database/greenleaf.db")
+            connection = get_db_connection()
+            cursor = connection.cursor()
 
             row_count = 0
 
@@ -780,10 +827,10 @@ def import_products():
                     except ValueError:
                         raise ValueError("Expiry date must be in YYYY-MM-DD format!")
 
-                connection.execute("""
+                cursor.execute("""
                     INSERT INTO products
                     (name, category, unit_price, stock_qty, reorder_level, expiry_date)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    VALUES (%s, %s, %s, %s, %s, %s)
                 """, (
                     name,
                     category,
@@ -799,7 +846,6 @@ def import_products():
                 raise ValueError("CSV file has no product records!")
 
             connection.commit()
-            connection.close()
 
             flash("Products imported successfully!", "success")
 
@@ -807,13 +853,21 @@ def import_products():
 
             if connection:
                 connection.rollback()
-                connection.close()
 
             flash("Error importing CSV: " + str(e), "error")
+
+        finally:
+
+            if cursor:
+                cursor.close()
+
+            if connection:
+                connection.close()
 
         return redirect("/import-products")
 
     return render_template("import_products.html")
+
 
 
 
@@ -827,27 +881,45 @@ def analytics():
     if session["role"] != "admin":
         return redirect("/dashboard")
 
-    connection = sqlite3.connect("database/greenleaf.db")
+    connection = get_db_connection()
+    cursor = connection.cursor()
 
     from_date = request.args.get("from_date")
     to_date = request.args.get("to_date")
 
+    # Function to Convert SQL Data into Pandas DataFrame
+    def read_query(query, params=()):
+
+        cursor.execute(query, params)
+
+        columns = [description[0] for description in cursor.description]
+
+        data = cursor.fetchall()
+
+        return pd.DataFrame(data, columns=columns)
+
+    # Date Filter Function
+    def date_filter(column):
+
+        condition = ""
+        params = []
+
+        if from_date:
+            condition += f" AND {column} >= %s"
+            params.append(from_date)
+
+        if to_date:
+            condition += f" AND {column} <= %s"
+            params.append(to_date)
+
+        return condition, params
+
     # Sales Data with Date Filter
-    query = "SELECT * FROM sales WHERE 1=1"
-    params = []
+    sales_condition, sales_params = date_filter("sale_date")
 
-    if from_date:
-        query += " AND sale_date >= ?"
-        params.append(from_date)
-
-    if to_date:
-        query += " AND sale_date <= ?"
-        params.append(to_date)
-
-    sales_data = pd.read_sql_query(
-        query,
-        connection,
-        params=params
+    sales_data = read_query(
+        "SELECT * FROM sales WHERE 1=1" + sales_condition,
+        sales_params
     )
 
     # Total Revenue
@@ -863,33 +935,27 @@ def analytics():
         average_bill = 0
 
     # Low Stock Products
-    low_stock = pd.read_sql_query("""
+    low_stock = read_query("""
         SELECT * FROM products
         WHERE stock_qty <= reorder_level
-    """, connection)
+    """)
 
     low_stock_count = len(low_stock)
 
     # Stock Turnover
-    total_quantity_sold = pd.read_sql_query("""
+    total_quantity_sold = read_query("""
         SELECT COALESCE(SUM(si.quantity), 0) AS total_sold
         FROM sale_items si
         JOIN sales s ON si.sale_id = s.sale_id
-        WHERE
-            (? IS NULL OR s.sale_date >= ?)
-            AND
-            (? IS NULL OR s.sale_date <= ?)
-    """, connection, params=(
-        from_date, from_date,
-        to_date, to_date
-    ))
+        WHERE 1=1
+    """ + date_filter("s.sale_date")[0], date_filter("s.sale_date")[1])
 
     total_quantity_sold = total_quantity_sold["total_sold"][0]
 
-    current_stock = pd.read_sql_query("""
+    current_stock = read_query("""
         SELECT COALESCE(SUM(stock_qty), 0) AS total_stock
         FROM products
-    """, connection)
+    """)
 
     current_stock = current_stock["total_stock"][0]
 
@@ -899,42 +965,36 @@ def analytics():
         stock_turnover = 0
 
     # Daily Sales Analysis
-    daily_sales = pd.read_sql_query("""
+    daily_condition, daily_params = date_filter("sale_date")
+
+    daily_sales = read_query("""
         SELECT
             sale_date,
             SUM(total_amount) AS revenue,
             COUNT(sale_id) AS total_bills
         FROM sales
-        WHERE
-            (? IS NULL OR sale_date >= ?)
-            AND
-            (? IS NULL OR sale_date <= ?)
+        WHERE 1=1
+    """ + daily_condition + """
         GROUP BY sale_date
         ORDER BY sale_date DESC
-    """, connection, params=(
-        from_date, from_date,
-        to_date, to_date
-    ))
+    """, daily_params)
 
     daily_sales = daily_sales.to_dict("records")
 
     # Monthly Sales Analysis
-    monthly_sales = pd.read_sql_query("""
+    monthly_condition, monthly_params = date_filter("sale_date")
+
+    monthly_sales = read_query("""
         SELECT
-            strftime('%Y-%m', sale_date) AS month,
+            TO_CHAR(sale_date, 'YYYY-MM') AS month,
             SUM(total_amount) AS revenue,
             COUNT(sale_id) AS total_bills
         FROM sales
-        WHERE
-            (? IS NULL OR sale_date >= ?)
-            AND
-            (? IS NULL OR sale_date <= ?)
-        GROUP BY month
+        WHERE 1=1
+    """ + monthly_condition + """
+        GROUP BY TO_CHAR(sale_date, 'YYYY-MM')
         ORDER BY month
-    """, connection, params=(
-        from_date, from_date,
-        to_date, to_date
-    ))
+    """, monthly_params)
 
     # Monthly Revenue Chart
     monthly_chart = px.bar(
@@ -953,7 +1013,9 @@ def analytics():
     monthly_sales = monthly_sales.to_dict("records")
 
     # Top 10 Best-Selling Products
-    top_products = pd.read_sql_query("""
+    top_condition, top_params = date_filter("sales.sale_date")
+
+    top_products = read_query("""
         SELECT
             products.name,
             SUM(sale_items.quantity) AS total_quantity,
@@ -966,22 +1028,19 @@ def analytics():
             ON sale_items.product_id = products.product_id
         JOIN sales
             ON sale_items.sale_id = sales.sale_id
-        WHERE
-            (? IS NULL OR sales.sale_date >= ?)
-            AND
-            (? IS NULL OR sales.sale_date <= ?)
-        GROUP BY products.product_id
+        WHERE 1=1
+    """ + top_condition + """
+        GROUP BY products.product_id, products.name
         ORDER BY total_quantity DESC
         LIMIT 10
-    """, connection, params=(
-        from_date, from_date,
-        to_date, to_date
-    ))
+    """, top_params)
 
     top_products = top_products.to_dict("records")
 
     # Category-wise Sales Analysis
-    category_sales = pd.read_sql_query("""
+    category_condition, category_params = date_filter("sales.sale_date")
+
+    category_sales = read_query("""
         SELECT
             products.category,
             SUM(
@@ -993,16 +1052,11 @@ def analytics():
             ON sale_items.product_id = products.product_id
         JOIN sales
             ON sale_items.sale_id = sales.sale_id
-        WHERE
-            (? IS NULL OR sales.sale_date >= ?)
-            AND
-            (? IS NULL OR sales.sale_date <= ?)
+        WHERE 1=1
+    """ + category_condition + """
         GROUP BY products.category
         ORDER BY revenue DESC
-    """, connection, params=(
-        from_date, from_date,
-        to_date, to_date
-    ))
+    """, category_params)
 
     # Category-wise Sales Pie Chart
     category_chart = px.pie(
@@ -1034,26 +1088,39 @@ def analytics():
 
     category_sales = category_sales.to_dict("records")
 
-        # Slow Moving Products (Last 30 Days)
-    slow_products = pd.read_sql_query("""
+    # Slow Moving Products (Last 30 Days)
+    slow_products = read_query("""
         SELECT
             p.product_id,
             p.name,
             p.stock_qty,
-            COALESCE(SUM(si.quantity), 0) AS total_sold
+            COALESCE(SUM(
+                CASE
+                    WHEN s.sale_id IS NOT NULL THEN si.quantity
+                    ELSE 0
+                END
+            ), 0) AS total_sold
         FROM products p
         LEFT JOIN sale_items si
             ON p.product_id = si.product_id
         LEFT JOIN sales s
             ON si.sale_id = s.sale_id
-            AND s.sale_date >= date('now', '-30 days')
-        GROUP BY p.product_id
-        HAVING total_sold <= 2
+            AND s.sale_date >= CURRENT_DATE - INTERVAL '30 days'
+        GROUP BY p.product_id, p.name, p.stock_qty
+        HAVING COALESCE(SUM(
+            CASE
+                WHEN s.sale_id IS NOT NULL THEN si.quantity
+                ELSE 0
+            END
+        ), 0) <= 2
         ORDER BY total_sold ASC, p.stock_qty DESC
-    """, connection)
+    """)
 
     slow_products = slow_products.to_dict("records")
-    
+
+    cursor.close()
+    connection.close()
+
     # Display Analytics Dashboard
     return render_template(
         "analytics.html",
@@ -1077,6 +1144,7 @@ def analytics():
 
 
 
+
 # Edit Product
 @app.route("/edit-product/<int:product_id>", methods=["GET", "POST"])
 def edit_product(product_id):
@@ -1087,8 +1155,8 @@ def edit_product(product_id):
     if session["role"] != "admin":
         return redirect("/dashboard")
 
-    connection = sqlite3.connect("database/greenleaf.db")
-    connection.row_factory = sqlite3.Row
+    connection = get_db_connection()
+    cursor = connection.cursor()
 
     if request.method == "POST":
 
@@ -1128,32 +1196,39 @@ def edit_product(product_id):
             return redirect(f"/edit-product/{product_id}")
 
         # Update Product
-        connection.execute("""
+        cursor.execute("""
             UPDATE products
-            SET name = ?, category = ?, unit_price = ?,
-                stock_qty = ?, reorder_level = ?, expiry_date = ?
-            WHERE product_id = ?
-        """, (name, category, unit_price, stock_qty,
-              reorder_level, expiry_date, product_id))
+            SET name = %s, category = %s, unit_price = %s,
+                stock_qty = %s, reorder_level = %s, expiry_date = %s
+            WHERE product_id = %s
+        """, (
+            name, category, unit_price, stock_qty,
+            reorder_level, expiry_date or None, product_id
+        ))
 
         connection.commit()
+        cursor.close()
         connection.close()
 
         flash("Product updated successfully!", "success")
 
         return redirect("/view-products")
 
-    product = connection.execute(
-        "SELECT * FROM products WHERE product_id = ?",
+    cursor.execute(
+        "SELECT * FROM products WHERE product_id = %s",
         (product_id,)
-    ).fetchone()
+    )
 
+    product = cursor.fetchone()
+
+    cursor.close()
     connection.close()
 
     if product is None:
         return "Product not found!"
 
     return render_template("edit_product.html", product=product)
+
 
 
 # Delete Product
@@ -1166,19 +1241,23 @@ def delete_product(product_id):
     if session["role"] != "admin":
         return redirect("/dashboard")
 
-    connection = sqlite3.connect("database/greenleaf.db")
+    connection = get_db_connection()
+    cursor = connection.cursor()
 
-    connection.execute(
-        "DELETE FROM products WHERE product_id = ?",
+    cursor.execute(
+        "DELETE FROM products WHERE product_id = %s",
         (product_id,)
     )
 
     connection.commit()
+
+    cursor.close()
     connection.close()
 
     flash("Product deleted successfully!")
 
     return redirect("/view-products")
+
 
 
 # Logout page
